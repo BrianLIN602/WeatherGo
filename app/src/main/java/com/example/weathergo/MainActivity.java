@@ -303,41 +303,18 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        String advice;
+        Intent intent = new Intent(
+                MainActivity.this,
+                AdviceActivity.class
+        );
 
-        if (temperature >= 30) {
+        intent.putExtra("city", loadedCity);
 
-            advice = "建議穿著短袖、透氣衣物，"
-                    + "並注意防曬及補充水分。";
+        intent.putExtra("temperature", temperature);
 
-        } else if (temperature >= 25) {
+        intent.putExtra("rainProbability", rainProbability);
 
-            advice = "建議穿著短袖及舒適衣物。";
-
-        } else if (temperature >= 20) {
-
-            advice = "建議穿著薄長袖或攜帶薄外套。";
-
-        } else if (temperature >= 15) {
-
-            advice = "建議穿著長袖及保暖外套。";
-
-        } else {
-
-            advice = "建議穿著厚外套及保暖衣物。";
-        }
-
-        if (rainProbability >= 50) {
-
-            advice += "\n\n今日降雨機率較高，"
-                    + "建議攜帶雨傘。";
-        }
-
-        new AlertDialog.Builder(this)
-                .setTitle(loadedCity + " 今日穿搭建議")
-                .setMessage(advice)
-                .setPositiveButton("確定", null)
-                .show();
+        startActivity(intent);
     }
 
     private String getWeatherName(int code) {
