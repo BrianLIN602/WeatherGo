@@ -1,23 +1,22 @@
 package com.example.weathergo;
 
 import android.os.Bundle;
+import android.content.Intent;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.content.Intent;
 
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.app.AlertDialog;
 import androidx.activity.EdgeToEdge;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.airbnb.lottie.LottieAnimationView;
 
 import org.json.JSONObject;
-import org.json.JSONArray;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -25,8 +24,9 @@ public class MainActivity extends AppCompatActivity {
 
     private TextView tvTemperature;
     private TextView tvWeather;
-    private TextView tvWeatherIcon;
     private TextView tvDetails;
+
+    private LottieAnimationView weatherAnimation;
 
     private Button btnSearch;
     private Button btnForecast;
@@ -105,18 +105,22 @@ public class MainActivity extends AppCompatActivity {
                     return insets;
                 });
 
+        // 綁定 XML 元件
         spinnerCity = findViewById(R.id.spinnerCity);
 
         tvTemperature = findViewById(R.id.tvTemperature);
         tvWeather = findViewById(R.id.tvWeather);
-        tvWeatherIcon = findViewById(R.id.tvWeatherIcon);
         tvDetails = findViewById(R.id.tvDetails);
+
+        weatherAnimation =
+                findViewById(R.id.weatherAnimation);
 
         btnSearch = findViewById(R.id.btnSearch);
         btnForecast = findViewById(R.id.btnForecast);
         btnAdvice = findViewById(R.id.btnAdvice);
         btnFavorite = findViewById(R.id.btnFavorite);
 
+        // 城市下拉選單
         ArrayAdapter<String> adapter =
                 new ArrayAdapter<>(
                         this,
@@ -128,27 +132,26 @@ public class MainActivity extends AppCompatActivity {
 
         spinnerCity.setAdapter(adapter);
 
-        // 預設選擇台中市
+        // 預設台中市
         spinnerCity.setSelection(4);
 
+        // 查詢天氣
         btnSearch.setOnClickListener(v -> loadWeather());
 
+        // 七日預報
         btnForecast.setOnClickListener(v -> showForecast());
 
+        // 穿搭推薦
         btnAdvice.setOnClickListener(v -> showAdvice());
 
-        btnFavorite.setOnClickListener(v -> {
+        // 收藏城市
+        btnFavorite.setOnClickListener(v -> showFavorites());
 
-            Toast.makeText(
-                    this,
-                    "收藏功能將於 Firebase 階段加入",
-                    Toast.LENGTH_SHORT
-            ).show();
-        });
-
+        // APP 開啟時自動查詢
         loadWeather();
     }
 
+    // 查詢天氣 API
     private void loadWeather() {
 
         int position = spinnerCity.getSelectedItemPosition();
@@ -198,6 +201,10 @@ public class MainActivity extends AppCompatActivity {
 
                 runOnUiThread(() -> {
 
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+
                     weatherData = result;
                     temperature = temp;
                     rainProbability = rain;
@@ -208,8 +215,8 @@ public class MainActivity extends AppCompatActivity {
                     tvWeather.setText(
                             city + "・" + getWeatherName(code));
 
-                    tvWeatherIcon.setText(
-                            getWeatherIcon(code));
+                    // 根據天氣播放動畫
+                    updateWeatherAnimation(code);
 
                     String rainText = rain >= 0
                             ? rain + "%" : "無資料";
@@ -235,10 +242,19 @@ public class MainActivity extends AppCompatActivity {
 
                 runOnUiThread(() -> {
 
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+
                     weatherData = null;
 
                     tvTemperature.setText("--°C");
-                    tvWeatherIcon.setText("☁️");
+
+                    weatherAnimation.setAnimation(
+                            R.raw.weather_cloudy);
+
+                    weatherAnimation.playAnimation();
+
                     tvDetails.setText("目前無天氣資料");
 
                     tvWeather.setText("天氣查詢失敗");
@@ -248,7 +264,7 @@ public class MainActivity extends AppCompatActivity {
 
                     Toast.makeText(
                             this,
-                            "請確認網路連線",
+                            "天氣查詢失敗，請確認網路連線",
                             Toast.LENGTH_LONG
                     ).show();
                 });
@@ -257,6 +273,7 @@ public class MainActivity extends AppCompatActivity {
         }).start();
     }
 
+    // 檢查目前是否具有有效天氣資料
     private boolean checkWeather() {
 
         if (weatherData == null ||
@@ -276,6 +293,7 @@ public class MainActivity extends AppCompatActivity {
         return true;
     }
 
+    // 開啟七日預報頁面
     private void showForecast() {
 
         if (!checkWeather()) {
@@ -297,6 +315,7 @@ public class MainActivity extends AppCompatActivity {
         startActivity(intent);
     }
 
+    // 開啟穿搭推薦頁面
     private void showAdvice() {
 
         if (!checkWeather()) {
@@ -312,41 +331,78 @@ public class MainActivity extends AppCompatActivity {
 
         intent.putExtra("temperature", temperature);
 
-        intent.putExtra("rainProbability", rainProbability);
+        intent.putExtra(
+                "rainProbability",
+                rainProbability
+        );
 
         startActivity(intent);
     }
 
+    // 開啟 Firebase 收藏頁面
+    private void showFavorites() {
+
+        Intent intent = new Intent(
+                MainActivity.this,
+                FavoriteActivity.class
+        );
+
+        intent.putExtra(
+                "city",
+                spinnerCity.getSelectedItem().toString()
+        );
+
+        startActivity(intent);
+    }
+
+    // 天氣代碼轉換成中文
     private String getWeatherName(int code) {
 
         if (code == 0) return "晴天";
         if (code == 1) return "晴時多雲";
         if (code == 2) return "多雲";
         if (code == 3) return "陰天";
+
         if (code == 45 || code == 48) return "霧";
+
         if (code >= 51 && code <= 57) return "毛毛雨";
         if (code >= 61 && code <= 67) return "下雨";
         if (code >= 71 && code <= 77) return "下雪";
         if (code >= 80 && code <= 82) return "陣雨";
         if (code == 85 || code == 86) return "陣雪";
-        if (code >= 95) return "雷雨";
+
+        if (code >= 95 && code <= 99) return "雷雨";
 
         return "未知天氣";
     }
 
-    private String getWeatherIcon(int code) {
+    // 根據天氣代碼切換 Lottie 動畫
+    private void updateWeatherAnimation(int code) {
 
-        if (code == 0) return "☀️";
-        if (code == 1 || code == 2) return "🌤️";
-        if (code == 3) return "☁️";
-        if (code == 45 || code == 48) return "🌫️";
-        if (code >= 95) return "⛈️";
+        if (code == 0) {
 
-        if ((code >= 71 && code <= 77)
-                || code == 85 || code == 86) return "❄️";
+            // 晴天
+            weatherAnimation.setAnimation(
+                    R.raw.weather_sunny);
 
-        if (code >= 51 && code <= 82) return "🌧️";
+        } else if ((code >= 51 && code <= 67)
+                || (code >= 80 && code <= 82)
+                || (code >= 95 && code <= 99)) {
 
-        return "☁️";
+            // 下雨及雷雨
+            weatherAnimation.setAnimation(
+                    R.raw.weather_rainy);
+
+        } else {
+
+            // 多雲、陰天及其他天氣
+            weatherAnimation.setAnimation(
+                    R.raw.weather_cloudy);
+        }
+
+        // 無限循環播放
+        weatherAnimation.setRepeatCount(-1);
+
+        weatherAnimation.playAnimation();
     }
 }
